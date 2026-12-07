@@ -56,7 +56,7 @@ class MainActivity : android.app.Activity() {
     private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
 
         val header = LinearLayout(this).apply {
@@ -79,9 +79,9 @@ class MainActivity : android.app.Activity() {
             setBackgroundColor(surface)
         }
         address = EditText(this).apply {
-            singleLine = true
+            setSingleLine(true)
             hint = "Search or enter website"
-            setTextColor(foreground)
+            setTextColor(this@MainActivity.foreground)
             setHintTextColor(Color.LTGRAY)
             setBackgroundColor(Color.rgb(8, 10, 14))
             setPadding(14, 8, 14, 8)
@@ -106,7 +106,7 @@ class MainActivity : android.app.Activity() {
         root.addView(progressText, LinearLayout.LayoutParams.MATCH_PARENT, dp(3))
 
         webContainer = FrameLayout(this)
-        root.addView(webContainer, LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        root.addView(webContainer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -128,7 +128,7 @@ class MainActivity : android.app.Activity() {
             text = label
             isAllCaps = false
             textSize = 12f
-            setTextColor(if (label == "GO" || label == "★") gold else foreground)
+            setTextColor(if (label == "GO" || label == "★") gold else this@MainActivity.foreground)
             setBackgroundColor(Color.TRANSPARENT)
             minWidth = dp(42)
             setPadding(5, 0, 5, 0)
