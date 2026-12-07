@@ -22,7 +22,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -33,7 +32,7 @@ private data class BrowserTab(
     var url: String = "about:blank"
 )
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : android.app.Activity() {
     private val background = Color.rgb(12, 14, 19)
     private val surface = Color.rgb(25, 30, 42)
     private val gold = Color.rgb(229, 184, 92)
