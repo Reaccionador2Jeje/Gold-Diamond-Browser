@@ -19,6 +19,6 @@ targets:
       - path: GoldDiamondBrowser
     settings:
       base:
-        PRODUCT_NAME: "Gold & Diamond"
+        PRODUCT_NAME: GoldDiamondBrowser
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
