@@ -118,10 +118,18 @@ jobs:
           retention-days: 7
 
   build-android:
-    name: Build Android APK
+    name: Build and package Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Determine Android release version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT_VERSION"; fi
+          [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || { echo "Invalid release version: $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -131,10 +139,14 @@ jobs:
           gradle-version: "8.11.1"
       - name: Build installable Android APK
         run: gradle -p android :app:assembleDebug
+      - name: Name Android APK for release
+        run: |
+          mkdir -p release-files
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release-files/Gold-Diamond-Browser-Android-$VERSION.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: installers-android
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: release-files/*.apk
           if-no-files-found: error
           retention-days: 7
 
