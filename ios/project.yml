@@ -1,0 +1,24 @@
+name: GoldDiamondBrowser
+options:
+  bundleIdPrefix: dev.atdev
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    PRODUCT_BUNDLE_IDENTIFIER: dev.atdev.goldiamond
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: "Gold & Diamond"
+    INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO
+targets:
+  GoldDiamondBrowser:
+    type: application
+    platform: iOS
+    sources:
+      - path: GoldDiamondBrowser
+    settings:
+      base:
+        PRODUCT_NAME: "Gold & Diamond"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
