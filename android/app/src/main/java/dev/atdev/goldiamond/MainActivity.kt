@@ -10,7 +10,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -135,12 +134,12 @@ class MainActivity : android.app.Activity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             windowInsets
         }
-        ViewCompat.requestApplyInsets(root)
         WindowInsetsControllerCompat(window, root).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun action(label: String, onClick: () -> Unit): Button =
