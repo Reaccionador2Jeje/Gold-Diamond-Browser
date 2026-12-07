@@ -34,7 +34,7 @@
 - Dark graphite UI with gold and diamond accents.
 - Browser profiles with separate persistent Chromium storage; new tabs use the active profile while existing tabs remain in their original profile.\n- Built-in Extension Center for Reader Mode, Quick Translate and Page Capture; these are native browser tools, not Chrome Web Store extensions.\n- Privacy Center to clear the active profile cache, cookies and locally recorded browsing history. This does not provide anonymity or erase website/network records.\n- Named Workspaces save and restore groups of regular tabs through Memingo-managed storage.
 - Split View displays two independent web pages side by side, with a dedicated address field for the secondary pane.
-- Automated native installers for Windows, Linux and macOS are built by GitHub Actions after all platform builds succeed.
+- GitHub Actions release pipeline builds Windows, Linux, macOS and Android installers, plus an iOS Simulator build; iOS device distribution requires Apple signing.
 
 ## Architecture — Memingo-First
 
@@ -154,7 +154,7 @@ The release workflow builds these packages on native GitHub-hosted runners:
 | Windows x64 | \`.exe\` | Graphical Inno Setup wizard, Start Menu shortcut and optional desktop shortcut |
 | Debian/Ubuntu x64 | \`.deb\` | Install with the system package installer or \`sudo apt install ./gold-diamond-browser_0.5.0_amd64.deb\` |
 | Fedora/RHEL x64 | \`.rpm\` | Install with the system package installer or \`sudo dnf install ./gold-diamond-browser-0.5.0-1.x86_64.rpm\` |
-| macOS | \`.dmg\` | Open the disk image and drag the app to Applications |
+| macOS | \`.dmg\` | Open the disk image and drag the app to Applications |\n| Android | \`.apk\` | Install the APK on an Android device; current CI build is debug-signed |\n| iOS Simulator | \`.zip\` | Simulator-only app bundle; not installable on a physical iPhone or iPad |
 
 To publish version 0.5.0, create and push the tag:
 
@@ -163,7 +163,7 @@ git tag v0.5.0
 git push origin v0.5.0
 \`\`\`
 
-GitHub Actions then builds all platform installers and attaches them to a GitHub Release named **Gold & Diamond Browser v0.5.0**. The release is published only after all three platform builds succeed.
+GitHub Actions builds the desktop installers, Android APK and iOS Simulator app, then attaches the artifacts to a GitHub Release. The iOS Simulator artifact is for testing; an iPhone/iPad IPA requires Apple signing certificates and provisioning profiles.
 
 Packages are not code-signed or notarized yet. Windows SmartScreen and macOS Gatekeeper may show warnings until signing identities are configured.
 

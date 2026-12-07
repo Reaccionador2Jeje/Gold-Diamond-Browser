@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (for example 0.5.0)"
+        description: "Release version (for example 0.6.0)"
         required: true
-        default: "0.5.0"
+        default: "0.6.0"
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.name }}
+  build-desktop:
+    name: Build desktop — ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,11 +28,8 @@ jobs:
           - name: macOS
             os: macos-15
     runs-on: ${{ matrix.os }}
-
     steps:
-      - name: Check out browser
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set release version
         shell: bash
         env:
@@ -41,30 +38,24 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT_VERSION"; fi
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version: $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-
       - name: Install Linux Qt runtime libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libxcb-cursor0
-
-      - name: Install Memingo runtime
+      - name: Install Memingo runtime and dependencies
         shell: bash
         run: |
           git clone --depth 1 https://github.com/Reaccionador2Jeje/Memingo.git ../Memingo
           python -m pip install --upgrade pip
           python -m pip install -e ../Memingo
           python -m pip install -r requirements.txt pyinstaller
-
       - name: Build application bundle
         run: python packaging/build.py
-
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -73,7 +64,6 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc "/DAppVersion=$env:VERSION" packaging/windows/installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Build Linux DEB and RPM packages
         if: runner.os == 'Linux'
         shell: bash
@@ -81,13 +71,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ruby ruby-dev build-essential
           sudo gem install --no-document fpm
-          mkdir -p package-root/opt/gold-diamond-browser
-          mkdir -p package-root/usr/bin package-root/usr/share/applications
+          mkdir -p package-root/opt/gold-diamond-browser package-root/usr/bin package-root/usr/share/applications
           cp -a dist/GoldDiamondBrowser/. package-root/opt/gold-diamond-browser/
-          cat > package-root/usr/bin/gold-diamond-browser <<'EOF'
-          #!/bin/sh
-          exec /opt/gold-diamond-browser/GoldDiamondBrowser "$@"
-          EOF
+          printf '%s\n' '#!/bin/sh' 'exec /opt/gold-diamond-browser/GoldDiamondBrowser "$@"' > package-root/usr/bin/gold-diamond-browser
           chmod 755 package-root/usr/bin/gold-diamond-browser
           cat > package-root/usr/share/applications/gold-diamond-browser.desktop <<'EOF'
           [Desktop Entry]
@@ -102,75 +88,129 @@ jobs:
           EOF
           fpm -s dir -t deb -C package-root -n gold-diamond-browser -v "$VERSION" --architecture amd64 --description "Gold & Diamond Browser desktop web browser" opt usr
           fpm -s dir -t rpm -C package-root -n gold-diamond-browser -v "$VERSION" --architecture x86_64 --description "Gold & Diamond Browser desktop web browser" opt usr
-
       - name: Build macOS DMG
         if: runner.os == 'macOS'
         shell: bash
         run: |
           brew install create-dmg
-          create-dmg \
-            --volname "Gold & Diamond Browser $VERSION" \
-            --window-size 700 450 \
-            --app-drop-link 520 220 \
-            "Gold-Diamond-Browser-$VERSION.dmg" \
-            "dist/GoldDiamondBrowser.app"
-
+          create-dmg --volname "Gold & Diamond Browser $VERSION" --window-size 700 450 --app-drop-link 520 220 "Gold-Diamond-Browser-$VERSION.dmg" "dist/GoldDiamondBrowser.app"
       - name: Collect Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-files | Out-Null
           Copy-Item "dist/Gold-Diamond-Browser-Setup-$env:VERSION.exe" release-files/
-
       - name: Collect Linux packages
         if: runner.os == 'Linux'
         run: |
           mkdir -p release-files
           mv ./*.deb ./*.rpm release-files/
-
       - name: Collect macOS installer
         if: runner.os == 'macOS'
         run: |
           mkdir -p release-files
-          mv Gold-Diamond-Browser-$VERSION.dmg release-files/
-
-      - name: Upload platform installers
-        uses: actions/upload-artifact@v4
+          mv "Gold-Diamond-Browser-$VERSION.dmg" release-files/
+      - uses: actions/upload-artifact@v4
         with:
-          name: installers-${{ runner.os }}
+          name: installers-desktop-${{ runner.os }}
           path: release-files/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-android:
+    name: Build and package Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine Android release version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$INPUT_VERSION"; fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release version: $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build installable Android APK
+        run: gradle -p android :app:assembleDebug
+      - name: Name Android APK for release
+        run: |
+          mkdir -p release-files
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release-files/Gold-Diamond-Browser-Android-$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-android
+          path: release-files/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  build-ios-simulator:
+    name: Build iOS simulator app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml --project ios
+      - name: Build iOS simulator application
+        run: |
+          xcodebuild -project ios/GoldDiamondBrowser.xcodeproj \
+            -scheme GoldDiamondBrowser \
+            -sdk iphonesimulator \
+            -configuration Release \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package simulator build
+        run: |
+          mkdir -p release-files
+          ditto -c -k --sequesterRsrc --keepParent \
+            ios/build/Build/Products/Release-iphonesimulator/Gold\ \&\ Diamond.app \
+            release-files/Gold-Diamond-Browser-iOS-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-ios-simulator
+          path: release-files/*.zip
           if-no-files-found: error
           retention-days: 7
 
   publish:
     name: Publish GitHub Release
-    needs: build
-    # Publish successful Windows/Linux builds even if the macOS hosted runner is unavailable.
-    if: always() && !cancelled()
+    needs: [build-desktop, build-android, build-ios-simulator]
     runs-on: ubuntu-latest
     steps:
-      - name: Download all installers
+      - name: Download all platform builds
         uses: actions/download-artifact@v4
         with:
           pattern: installers-*
           path: release-files
           merge-multiple: true
-
-      - name: Validate required installers
+      - name: Validate release files
         shell: bash
         run: |
-          shopt -s nullglob
-          files=(release-files/*)
-          (("${#files[@]}" > 0)) || { echo "No installers were produced."; exit 1; }
-          compgen -G "release-files/*.exe" > /dev/null || { echo "Windows installer is missing."; exit 1; }
-          compgen -G "release-files/*.deb" > /dev/null || { echo "Linux DEB package is missing."; exit 1; }
-          compgen -G "release-files/*.rpm" > /dev/null || { echo "Linux RPM package is missing."; exit 1; }
-
-      - name: Publish release
+          set -euo pipefail
+          for pattern in '*.exe' '*.deb' '*.rpm' '*.dmg' '*.apk' '*iOS-Simulator.zip'; do
+            compgen -G "release-files/$pattern" > /dev/null || { echo "Missing release artifact: $pattern"; exit 1; }
+          done
+      - name: Determine release tag
+        id: release
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then TAG="$GITHUB_REF_NAME"; else TAG="v$INPUT_VERSION"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
-          name: Gold & Diamond Browser ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: Gold & Diamond Browser ${{ steps.release.outputs.tag }}
           draft: false
           prerelease: false
           generate_release_notes: true
