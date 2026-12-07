@@ -146,7 +146,7 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
-        run: xcodegen generate --spec ios/project.yml
+        run: xcodegen generate --spec ios/project.yml --project ios
       - name: Build iOS simulator application
         run: |
           xcodebuild -project ios/GoldDiamondBrowser.xcodeproj \
