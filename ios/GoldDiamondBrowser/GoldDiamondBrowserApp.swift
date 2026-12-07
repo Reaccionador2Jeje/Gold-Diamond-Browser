@@ -19,6 +19,7 @@ struct BrowserView: View {
     @State private var canGoForward = false
     @State private var webView = WKWebView()
     @State private var isLoading = false
+    @State private var navigationDelegate: WebViewDelegate?
 
     private let gold = Color(red: 0.90, green: 0.72, blue: 0.36)
     private let cyan = Color(red: 0.46, green: 0.84, blue: 0.90)
@@ -79,12 +80,12 @@ struct BrowserView: View {
                 Rectangle().fill(cyan.opacity(0.35)).frame(height: 2)
             }
 
-            WebViewContainer(webView: webView, onUpdate: updateState)
+            WebViewContainer(webView: webView)
                 .background(.white)
         }
         .background(graphite.ignoresSafeArea())
         .onAppear {
-            webView.navigationDelegate = WebViewDelegate(
+            let delegate = WebViewDelegate(
                 onChange: { title, url, loading, back, forward in
                     pageTitle = title
                     if let url { currentURL = url; address = url.absoluteString }
@@ -93,6 +94,8 @@ struct BrowserView: View {
                     canGoForward = forward
                 }
             )
+            navigationDelegate = delegate
+            webView.navigationDelegate = delegate
             webView.load(URLRequest(url: currentURL))
         }
     }
@@ -112,15 +115,10 @@ struct BrowserView: View {
         if let destination { webView.load(URLRequest(url: destination)) }
     }
 
-    private func updateState() {
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-    }
 }
 
 struct WebViewContainer: UIViewRepresentable {
     let webView: WKWebView
-    let onUpdate: () -> Void
 
     func makeUIView(context: Context) -> WKWebView {
         webView.allowsBackForwardNavigationGestures = true
@@ -128,9 +126,6 @@ struct WebViewContainer: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {
-        onUpdate()
-    }
 }
 
 final class WebViewDelegate: NSObject, WKNavigationDelegate {
